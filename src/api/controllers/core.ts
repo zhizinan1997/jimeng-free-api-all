@@ -94,12 +94,20 @@ export function generateCookie(refreshToken: string) {
  *
  * @param refreshToken 用于刷新access_token的refresh_token
  */
-export async function getCredit(refreshToken: string, cookie?: string) {
+export async function getCredit(
+  refreshToken: string,
+  cookieOrOptions?: string | (AxiosRequestConfig & { cookie?: string })
+) {
+  const reqOptions: AxiosRequestConfig & { cookie?: string } =
+    typeof cookieOrOptions === "string"
+      ? { cookie: cookieOrOptions }
+      : (cookieOrOptions || {});
   const balanceData = await request("POST", "/commerce/v1/benefits/user_credit", refreshToken, {
-    cookie,
+    ...reqOptions,
     data: {},
     headers: {
       Referer: "https://jimeng.jianying.com/ai-tool/image/generate",
+      ...(reqOptions.headers || {}),
     }
   });
   const credit = balanceData?.credit;

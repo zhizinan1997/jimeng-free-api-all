@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { generateCookie } from "./core.ts";
 import type { ResolvedCredential } from "./auth.ts";
 import { markCredentialFailure, markCredentialSuccess } from "./auth.ts";
+import { usage } from "./usage.ts";
 import browserTransport from "../../lib/browser-transport.ts";
 import { normalizeCookieHeader, parseCookiePairs } from "../../lib/jimeng-cookie.ts";
 import { openAgentBrowserTransport } from "../../lib/agent-browser-transport.ts";
@@ -55,6 +56,7 @@ export function createAgentTextCompletion(input: TextChatRequest, credential: Re
         },
       }, { conversationId, signal: controller.signal, timeoutMs, onText, onSubmitted: () => acceptPoolSubmission(conversationId) });
       // finishPoolTask commits the verified answer synchronously, then reconciles the account balance.
+      usage.success(0, 0);
       settlement = finishPoolTask("succeeded", undefined, { kind: "text", model: model.id, text })
         .then(() => markCredentialSuccess(credential));
       return text;

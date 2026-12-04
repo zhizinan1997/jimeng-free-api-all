@@ -7,6 +7,7 @@ import accountPool, { readTaskAccount } from "@/lib/account-pool.ts";
 import { currentPoolTask, ownerHash } from "../../lib/pool-task-context.ts";
 import { proveUploadAssets } from "../../lib/pool-task-assets.ts";
 import db, { touchApiKey } from "@/lib/database.ts";
+import { usage } from './usage.ts';
 
 export interface ResolvedCredential {
   token: string;
@@ -51,9 +52,13 @@ export async function resolveAuthorization(authorization: string, imageCount = D
         requestedImageCount: context.kind === "image" ? imageCount : undefined,
         credential: lease.credential, sessionId: lease.sessionId, accountId: lease.account.id });
       touchApiKey(managedKey);
+      await usage.attach(lease.sessionId);
       const credential: ResolvedCredential = { token: lease.sessionId, accountId: lease.account.id, managedKey,
         cookie: lease.credential, poolTaskId: lease.taskId, ownerHash: owner };
-      context.onAccountChanged = next => Object.assign(credential, { token: next.sessionId, accountId: next.account.id, cookie: next.credential });
+      context.onAccountChanged = next => {
+        Object.assign(credential, { token: next.sessionId, accountId: next.account.id, cookie: next.credential });
+        void usage.attach(next.sessionId, true);
+      };
       return credential;
     }
     // Read-only callers do not acquire a task or update lastUsedAt. Inspect the
@@ -63,6 +68,7 @@ export async function resolveAuthorization(authorization: string, imageCount = D
       : dashboard.summary.nextAccountId || dashboard.accounts.find((a: any) => a.enabled)?.id;
     if (!id) throw new Error('没有可查询的即梦账号');
     const selected = readTaskAccount(id);
+    await usage.attach(selected.sessionId);
     return { token: selected.sessionId, accountId: selected.account.id, managedKey, cookie: selected.credential };
   }
 

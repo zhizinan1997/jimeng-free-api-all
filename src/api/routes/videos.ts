@@ -1,6 +1,7 @@
 import { recoverPoolTask } from "../../lib/pool-task-recovery.ts";
 import { poolTaskErrorPayload, withPoolRoutes } from "../../lib/pool-task-routes.ts";
 import { currentPoolTask, failPoolTask } from "../../lib/pool-task-context.ts";
+import { usage } from '../controllers/usage.ts';
 import _ from 'lodash';
 
 import Request from '@/lib/request/Request.ts';
@@ -122,6 +123,7 @@ const routes = {
                     if (typeof videoUrl !== 'string' || !videoUrl.trim()) {
                         throw new APIException(EX.API_VIDEO_GENERATION_FAILED, '视频生成未返回有效结果');
                     }
+                    usage.success(0, 1);
                     markCredentialSuccess(credential);
                 } catch (error) {
                     markCredentialFailure(credential);
@@ -131,7 +133,7 @@ const routes = {
 
                 // 记录统计和媒体
                 try {
-                    db.recordCall(statsKey, model, 0);
+                    if (!usage.tracked()) db.recordCall(statsKey, model, 0);
                     if (videoUrl) db.saveMedia('video', videoUrl, model, prompt, statsKey);
                 } catch (e) {
                     // 忽略数据库错误

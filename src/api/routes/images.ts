@@ -1,5 +1,6 @@
 import { recoverPoolTask } from "../../lib/pool-task-recovery.ts";
 import { withPoolRoutes } from "../../lib/pool-task-routes.ts";
+import { usage } from '../controllers/usage.ts';
 import _ from "lodash";
 import { DEFAULT_IMAGE_COUNT } from "../../lib/image-results.ts";
 
@@ -102,6 +103,7 @@ const routes = {
         if (imageUrls.length === 0) {
           throw new APIException(EX.API_IMAGE_GENERATION_FAILED, "图像生成未返回有效结果");
         }
+        usage.success(imageUrls.length, 0);
         markCredentialSuccess(credential);
       } catch (error) {
         markCredentialFailure(credential);
@@ -110,7 +112,7 @@ const routes = {
       
       // 记录统计和媒体
       try {
-        db.recordCall(statsKey, model, 0);
+        if (!usage.tracked()) db.recordCall(statsKey, model, 0);
         imageUrls.forEach(url => {
           if (url) db.saveMedia('image', url, model, prompt, statsKey);
         });
