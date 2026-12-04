@@ -14,8 +14,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const mocks = {
     'api/controllers/videos.ts': `import {state} from 'test-state'; export const DEFAULT_MODEL='synthetic'; export async function generateVideoWithRetry(){state.submissions++;return state.generate();}`,
     'api/controllers/auth.ts': `import {state} from 'test-state'; export class PoolTaskReplay extends Error {} export async function resolveAuthorization(){if(state.authError)throw state.authError;return {token:'synthetic'};} export function markCredentialSuccess(){state.success++;} export function markCredentialFailure(){state.failure++;}`,
+    'api/controllers/usage.ts': `export const usage = { wrap: (h) => h, attach: async () => {}, success: () => {}, tracked: () => false };`,
     'lib/pool-task-recovery.ts': `export async function recoverPoolTask(){throw Error('Recovery is verified by the separate account-pool integration suite');}`,
-    'lib/database.ts': `import {state} from 'test-state'; export default {recordCall(){state.records++;},saveMedia(){state.media++;}};`,
+    'lib/database.ts': `import {state} from 'test-state'; export function startUsage(){} export function finishUsage(){} export function validateApiKey(){return {valid:false};} export function recordCall(){state.records++;} export function getSetting(){return null;} export function setSetting(){} export default {recordCall(){state.records++;},saveMedia(){state.media++;}};`,
     'lib/util.ts': `import {state} from 'test-state'; export default {timestamp:Date.now,unixTimestamp:()=>1,fetchFileBASE64:()=>state.base64()};`,
     'lib/logger.ts': `export default {error(){},warn(){},info(){}};`,
 };

@@ -1,5 +1,5 @@
 import _ from "lodash";
-import { DEFAULT_IMAGE_COUNT, selectGeneratedImageUrls } from "../../lib/image-results.ts";
+import { DEFAULT_IMAGE_COUNT, resolveWatermarkFreeImageUrls } from "../../lib/image-results.ts";
 
 import APIException from "@/lib/exceptions/APIException.ts";
 import EX from "@/api/consts/exceptions.ts";
@@ -642,7 +642,19 @@ async function generateImagesForAccount(
   if (item_list.length > n) {
     logger.warn(`⚠️ [生成张数] 请求 ${n} 张，上游实际返回 ${item_list.length} 张，请检查即梦积分消耗及请求数据`);
   }
-  const imageUrls = selectGeneratedImageUrls(item_list, n);
+  const imageUrls = await resolveWatermarkFreeImageUrls(item_list, n, (itemIds) =>
+    request("post", "/mweb/v1/get_local_item_list", refreshToken, {
+      maxRetries: 0,
+      data: {
+        item_id_list: itemIds,
+        pack_item_opt: {
+          scene: 1,
+          need_data_integrity: true,
+        },
+        is_for_image_download: true,
+      },
+    })
+  );
   if (imageUrls.length === 0) {
     throw new APIException(
       EX.API_IMAGE_GENERATION_FAILED,

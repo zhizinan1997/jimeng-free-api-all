@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { selectGeneratedImageUrls } from './image-results.ts';
+import { extractVideoUrlFromItem } from './video-results.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import type { AccountSelection } from './account-pool.ts';
@@ -64,7 +65,7 @@ export function extractVerifiedHistoryUrls(record: any, kind: TaskKind, requeste
   const items = Array.isArray(record.item_list) ? record.item_list : [];
   if (kind === 'image') return selectGeneratedImageUrls(items, requestedImageCount);
   return items.map((item: any) =>
-    kind === 'video' ? (item?.video?.transcoded_video?.origin?.video_url || item?.video?.play_url || item?.video?.download_url || item?.video?.url) :
+    kind === 'video' ? extractVideoUrlFromItem(item) :
     kind === 'audio' ? (
       item?.audio?.origin_audio?.audio_url ||
       item?.audio?.origin_audio?.url ||

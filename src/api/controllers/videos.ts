@@ -10,6 +10,7 @@ import logger from "@/lib/logger.ts";
 import { JimengModelConfig, resolveVideoModelConfig } from "./models.ts";
 import { validateSeedance25Options } from "./seedance25-policy.ts";
 import { runWithPoolCreditRetry } from "../../lib/pool-task-context.ts";
+import { resolveWatermarkFreeVideoUrl } from "../../lib/video-results.ts";
 
 const DEFAULT_ASSISTANT_ID = 513695;
 export const DEFAULT_MODEL = "jimeng-video-seedance-2.0";
@@ -218,15 +219,25 @@ function normalizeVideoDuration(duration: number | undefined, modelConfig: Jimen
 
 const VIDEO_PROCESSING_STATES = [20, 42, 45];
 
-function extractVideoUrlFromItemList(itemList: any[] = []) {
-  for (const item of itemList) {
-    const url =
-      item?.video?.transcoded_video?.origin?.video_url ||
-      item?.video?.play_url ||
-      item?.video?.download_url ||
-      item?.video?.url;
-    if (typeof url === "string" && url.trim()) return url.trim();
-  }
+async function resolveGeneratedVideoUrl(
+  itemList: any[] = [],
+  refreshToken: string,
+  cookie?: string
+): Promise<string | null> {
+  return resolveWatermarkFreeVideoUrl(itemList, (itemIds) =>
+    request("post", "/mweb/v1/get_local_item_list", refreshToken, {
+      cookie,
+      maxRetries: 0,
+      data: {
+        item_id_list: itemIds,
+        pack_item_opt: {
+          scene: 1,
+          need_data_integrity: true,
+        },
+        is_for_video_download: true,
+      },
+    })
+  );
 }
 
 // 视频支持的比例列表
@@ -709,7 +720,7 @@ async function generateVideoForAccount(
       // Pending history may contain uploaded reference videos. Only return
       // an item URL after the generation has reached a terminal state.
       if (VIDEO_SUCCESS_STATES.includes(status)) {
-        const generatedVideoUrl = extractVideoUrlFromItemList(item_list);
+        const generatedVideoUrl = await resolveGeneratedVideoUrl(item_list, refreshToken, cookie);
         if (generatedVideoUrl) return generatedVideoUrl;
       }
 
@@ -734,7 +745,7 @@ async function generateVideoForAccount(
 
   // Final Extraction (only from verified terminal success states)
   if (VIDEO_SUCCESS_STATES.includes(Number(status))) {
-    const finalUrl = extractVideoUrlFromItemList(item_list);
+    const finalUrl = await resolveGeneratedVideoUrl(item_list, refreshToken, cookie);
     if (finalUrl) return finalUrl;
   }
 

@@ -32,7 +32,15 @@ mock.module('./auth.ts', () => ({
   markCredentialFailure: () => {}, markCredentialSuccess: () => {},
 }));
 mock.module('../../lib/pool-task-recovery.ts', () => ({ recoverPoolTask: async () => { throw new Error('Task recovery is verified separately'); } }));
-mock.module('../../lib/database.ts', () => ({ default: { recordCall: () => {}, saveMedia: () => {} } }));
+mock.module('../../lib/database.ts', () => ({
+  startUsage: () => {},
+  finishUsage: () => {},
+  validateApiKey: () => ({ valid: false }),
+  recordCall: () => {},
+  getSetting: () => null,
+  setSetting: () => {},
+  default: { recordCall: () => {}, saveMedia: () => {} },
+}));
 const { resolveVideoModelConfig, getStaticModelConfigs, mergeModelConfigs } = await import('./models.ts');
 const getStaticModelConfig = (id, type) => getStaticModelConfigs(type).find((model) => model.id === id);
 const { generateVideo, generateVideoWithRetry } = await import('./videos.ts');
