@@ -1,3 +1,4 @@
+import { STATUS_CODES } from 'node:http';
 import Koa from 'koa';
 import KoaRouter from 'koa-router';
 import koaRange from 'koa-range';
@@ -30,8 +31,14 @@ class Server {
                 ctx.req.headers["content-type"] = "text/xml";
             try { await next() }
             catch (err) {
-                logger.error(err);
-                const failureBody = new FailureBody(err);
+                // Body parsers can attach the raw request body and excerpts to the error.
+                // A client-side parsing failure needs only a status, not those details.
+                const status = err?.status ?? err?.statusCode;
+                const clientError = Number.isInteger(status) && status >= 400 && status < 500;
+                if (clientError) logger.warn(`Request rejected (HTTP ${status})`);
+                else logger.error(err);
+                const failureBody = new FailureBody(clientError
+                    ? { status, expose: true, message: STATUS_CODES[status] || 'Invalid request' } : err);
                 new Response(failureBody).injectTo(ctx);
             }
         });
@@ -60,12 +67,15 @@ class Server {
                     continue;
                 }
                 for (let uri in route[method]) {
-                    this.router[method](`${prefix}${uri}`, async ctx => {
+                    const routePath = `${prefix}${uri}`;
+                    const routeLabel = `${config.service.urlPrefix || ""}${routePath}`;
+                    const isDashboard = /(?:^|\/)dashboard(?:\/|$)/.test(routePath);
+                    this.router[method](routePath, async ctx => {
+                        const logRequest = config.system.requestLog && !isDashboard;
+                        if (logRequest) logger.info(`-> ${ctx.method} ${routeLabel}`);
                         const { request, response } = await this.#requestProcessing(ctx, route[method][uri]);
-                        // 跳过仪表盘相关请求的日志记录
-                        const isDashboardRequest = request.url.includes('/dashboard');
-                        if(response != null && config.system.requestLog && !isDashboardRequest)
-                            logger.info(`<- ${request.method} ${request.url} ${response.time - request.time}ms`);
+                        if (response != null && logRequest)
+                            logger.info(`<- ${request.method} ${routeLabel} ${response.time - request.time}ms`);
                     });
                 }
             }
@@ -74,14 +84,14 @@ class Server {
         this.app.use(this.router.routes());
         this.app.use((ctx: any) => {
             const request = new Request(ctx);
-            logger.debug(`-> ${ctx.request.method} ${ctx.request.url} request is not supported - ${request.remoteIP || "unknown"}`);
+            logger.debug(`-> ${request.method} [unmatched route]`);
             const failureBody = new FailureBody(
                 new Exception(EX.SYSTEM_NOT_ROUTE_MATCHING, 'Route not found').setHTTPStatusCode(404)
             );
             const response = new Response(failureBody);
             response.injectTo(ctx);
             if(config.system.requestLog)
-                logger.info(`<- ${request.method} ${request.url} ${response.time - request.time}ms`);
+                logger.info(`<- ${request.method} [unmatched route] 404 ${response.time - request.time}ms`);
         });
     }
 
@@ -93,8 +103,6 @@ class Server {
      */
     async #requestProcessing(ctx: any, routeFn: Function) {
         const request = new Request(ctx);
-        if (config.system.requestLog && !request.url.includes('/dashboard'))
-            logger.info(`-> ${request.method} ${request.url}`);
         try {
             const result = await routeFn(request);
             const response = Response.isInstance(result) ? result : new Response(result);
