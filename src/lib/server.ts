@@ -75,11 +75,9 @@ class Server {
         this.app.use((ctx: any) => {
             const request = new Request(ctx);
             logger.debug(`-> ${ctx.request.method} ${ctx.request.url} request is not supported - ${request.remoteIP || "unknown"}`);
-            // const failureBody = new FailureBody(new Exception(EX.SYSTEM_NOT_ROUTE_MATCHING, "Request is not supported"));
-            // const response = new Response(failureBody);
-            const message = `[请求有误]: 正确请求为 POST -> /v1/chat/completions，当前请求为 ${ctx.request.method} -> ${ctx.request.url} 请纠正`;
-            logger.warn(message);
-            const failureBody = new FailureBody(new Error(message));
+            const failureBody = new FailureBody(
+                new Exception(EX.SYSTEM_NOT_ROUTE_MATCHING, 'Route not found').setHTTPStatusCode(404)
+            );
             const response = new Response(failureBody);
             response.injectTo(ctx);
             if(config.system.requestLog)
@@ -93,58 +91,21 @@ class Server {
      * @param ctx 上下文
      * @param routeFn 路由方法
      */
-    #requestProcessing(ctx: any, routeFn: Function): Promise<any> {
-        return new Promise(resolve => {
-            const request = new Request(ctx);
-            try {
-                // 跳过仪表盘相关请求的日志记录
-                const isDashboardRequest = request.url.includes('/dashboard');
-                if(config.system.requestLog && !isDashboardRequest)
-                    logger.info(`-> ${request.method} ${request.url}`);
-                    routeFn(request)
-                .then(response => {
-                    try {
-                        if(!Response.isInstance(response)) {
-                            const _response = new Response(response);
-                            _response.injectTo(ctx);
-                            return resolve({ request, response: _response });
-                        }
-                        response.injectTo(ctx);
-                        resolve({ request, response });
-                    }
-                    catch(err) {
-                        logger.error(err);
-                        const failureBody = new FailureBody(err);
-                        const response = new Response(failureBody);
-                        response.injectTo(ctx);
-                        resolve({ request, response });
-                    }
-                })
-                .catch(err => {
-                    try {
-                        logger.error(err);
-                        const failureBody = new FailureBody(err);
-                        const response = new Response(failureBody);
-                        response.injectTo(ctx);
-                        resolve({ request, response });
-                    }
-                    catch(err) {
-                        logger.error(err);
-                        const failureBody = new FailureBody(err);
-                        const response = new Response(failureBody);
-                        response.injectTo(ctx);
-                        resolve({ request, response });
-                    }
-                });
-            }
-            catch(err) {
-                logger.error(err);
-                const failureBody = new FailureBody(err);
-                const response = new Response(failureBody);
-                response.injectTo(ctx);
-                resolve({ request, response });
-            }
-        });
+    async #requestProcessing(ctx: any, routeFn: Function) {
+        const request = new Request(ctx);
+        if (config.system.requestLog && !request.url.includes('/dashboard'))
+            logger.info(`-> ${request.method} ${request.url}`);
+        try {
+            const result = await routeFn(request);
+            const response = Response.isInstance(result) ? result : new Response(result);
+            response.injectTo(ctx);
+            return { request, response };
+        } catch (err) {
+            logger.error(err);
+            const response = new Response(new FailureBody(err));
+            response.injectTo(ctx);
+            return { request, response };
+        }
     }
 
     /**

@@ -1,26 +1,34 @@
-import _ from 'lodash';
-
 import Body from './Body.ts';
 import Exception from '../exceptions/Exception.ts';
-import APIException from '../exceptions/APIException.ts';
 import EX from '../consts/exceptions.ts';
 import HTTP_STATUS_CODES from '../http-status-codes.ts';
 
 export default class FailureBody extends Body {
     
-    constructor(error: APIException | Exception | Error, _data?: any) {
-        let errcode, errmsg, data = _data, httpStatusCode = HTTP_STATUS_CODES.OK;;
-        if(_.isString(error))
-            error = new Exception(EX.SYSTEM_ERROR, error);
-        else if(error instanceof APIException || error instanceof Exception)
-            ({ errcode, errmsg, data, httpStatusCode } = error);
-        else if(_.isError(error))
-        ({ errcode, errmsg, data, httpStatusCode } = new Exception(EX.SYSTEM_ERROR, error.message));
+    constructor(error: unknown, fallbackData?: any) {
+        if (error instanceof Exception) {
+            // Keep the existing application-level contract unless the handler set a status.
+            super({
+                code: error.errcode,
+                message: error.errmsg,
+                data: error.data === undefined ? fallbackData : error.data,
+                statusCode: error.httpStatusCode,
+            });
+            return;
+        }
+
+        // Koa's parser reports expected HTTP errors using status/statusCode and expose.
+        // Never return internal exception messages, paths, or arbitrary thrown strings.
+        const httpError = error as { status?: number; statusCode?: number; expose?: boolean; message?: string } | null;
+        const status = httpError?.status ?? httpError?.statusCode;
+        const validStatus = Number.isInteger(status) && status >= 400 && status <= 599;
+        const [code, internalMessage] = EX.SYSTEM_ERROR;
         super({
-            code: errcode || -1,
-            message: errmsg || 'Internal error',
-            data,
-            statusCode: httpStatusCode
+            code,
+            message: validStatus && status < 500 && httpError?.expose === true && typeof httpError.message === 'string'
+                ? httpError.message : internalMessage,
+            data: fallbackData,
+            statusCode: validStatus ? status : HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR,
         });
     }
 

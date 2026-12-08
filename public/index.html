@@ -150,8 +150,11 @@
       .log-level.INFO { color: var(--green); } .log-level.WARN { color: var(--yellow); } .log-level.ERROR { color: var(--red); }
       .log-message { flex: 1; word-break: break-all; color: #ccd8ed; }
       .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 15px; }
-      .media-item { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); cursor: pointer; transition: .2s; }
-      .media-item:hover { transform: translateY(-3px); border-color: rgba(139, 92, 246, .5); box-shadow: 0 13px 30px rgba(0,0,0,.2); }
+      .media-item { color: inherit; text-decoration: none; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); cursor: pointer; transition: .2s; }
+      a.media-item:hover { transform: translateY(-3px); border-color: rgba(139, 92, 246, .5); box-shadow: 0 13px 30px rgba(0,0,0,.2); }
+      a.media-item:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+      div.media-item { cursor: default; }
+      .media-placeholder { display: grid; place-items: center; }
       .media-thumb { width: 100%; height: 145px; object-fit: cover; background: var(--panel-muted); }
       .media-info { padding: 11px 13px; } .media-info .type { color: var(--cyan); font-size: 11px; font-weight: 750; } .media-info .date { margin-top: 5px; color: var(--text-faint); font-size: 11px; }
       .pagination { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 18px; }
@@ -279,9 +282,9 @@
         <div class="panel"><div class="panel-head"><h3>最近 100 条请求</h3></div><div class="table-scroll overflow-x-auto"><table class="du-table du-table-sm"><thead><tr><th>时间</th><th>密钥</th><th>接口 / 请求模型</th><th>状态</th><th>图片 / 视频</th><th>积分</th><th>耗时</th></tr></thead><tbody id="usage-requests-table"></tbody></table></div></div>
       </section>
 
-      <section id="tab-logs" class="tab-content"><div class="section-heading"><div><h2>实时日志</h2><p>按级别查看服务运行记录。</p></div><div class="logs-toolbar"><select id="log-level" onchange="loadLogs()"><option value="ALL">全部级别</option><option value="INFO">信息</option><option value="WARN">警告</option><option value="ERROR">错误</option></select><button class="btn btn-secondary" onclick="loadLogs()">刷新</button><button class="btn btn-danger" onclick="clearLogs()">清理日志</button><button class="btn btn-secondary" onclick="exportLogs()">导出日志</button></div></div><div class="log-container" id="log-container"><div class="loading">正在加载…</div></div></section>
+      <section id="tab-logs" class="tab-content"><div class="section-heading"><div><h2>实时日志</h2><p>按级别查看服务运行记录。</p></div><div class="logs-toolbar"><select id="log-level" aria-label="日志级别" onchange="loadLogs()"><option value="ALL">全部级别</option><option value="INFO">信息</option><option value="WARN">警告</option><option value="ERROR">错误</option></select><button class="btn btn-secondary" onclick="loadLogs()">刷新</button><button class="btn btn-danger" id="logs-clear" onclick="clearLogs()">清理日志</button><button class="btn btn-secondary" id="logs-export" disabled onclick="exportLogs()">导出日志</button></div></div><div class="log-container" id="log-container"><div class="loading">正在加载…</div></div></section>
 
-      <section id="tab-media" class="tab-content"><div class="section-heading"><div><h2>媒体资源</h2><p>浏览服务生成的图片和视频。</p></div></div><div class="media-filters"><button class="btn btn-primary active" data-type="">全部</button><button class="btn btn-secondary" data-type="image">图片</button><button class="btn btn-secondary" data-type="video">视频</button></div><div class="media-grid" id="media-grid"><div class="loading">正在加载…</div></div><div class="pagination" id="pagination"></div></section>
+      <section id="tab-media" class="tab-content"><div class="section-heading"><div><h2>媒体资源</h2><p>浏览服务生成的图片和视频。</p></div><button class="btn btn-secondary" onclick="loadMedia()">刷新</button></div><div class="media-filters"><button class="btn btn-primary active" aria-pressed="true" data-type="">全部</button><button class="btn btn-secondary" aria-pressed="false" data-type="image">图片</button><button class="btn btn-secondary" aria-pressed="false" data-type="video">视频</button></div><div class="media-grid" id="media-grid"><div class="loading">正在加载…</div></div><div class="pagination" id="pagination"><button id="media-prev" class="btn btn-secondary" disabled>上一页</button><span id="media-page" aria-live="polite"></span><button id="media-next" class="btn btn-secondary" disabled>下一页</button></div></section>
       <section id="tab-settings" class="tab-content">
         <div class="section-heading"><div><h2>系统设置</h2><p>调整服务运行策略，保存后立即生效，无需重启。</p></div><button class="btn btn-secondary" onclick="loadSettings()">刷新</button></div>
         <div class="panel">
@@ -297,7 +300,7 @@
 
     <div id="key-modal" class="modal"><div class="modal-content"><div class="modal-head"><h2>创建 API 密钥</h2><button class="modal-close" onclick="closeKeyModal()">×</button></div><div class="form-group"><label for="key-name">密钥名称（可选）</label><input id="key-name" type="text" placeholder="例如：前端站点、测试环境" /></div><button class="btn btn-primary btn-full" onclick="submitCreateApiKey()">生成密钥</button><div id="new-key-box" class="reveal-box hidden"><strong>请立即复制完整密钥，关闭后将无法再次查看</strong><div class="reveal-key"><code id="new-api-key"></code><button class="btn btn-secondary" onclick="copyNewApiKey()">复制</button></div></div></div></div>
     <div id="password-modal" class="modal"><div class="modal-content"><div class="modal-head"><h2>修改管理员密码</h2><button class="modal-close" onclick="closePasswordModal()">×</button></div><div class="form-group"><label for="new-password">新密码</label><input id="new-password" type="password" placeholder="至少 6 位" /></div><button class="btn btn-primary btn-full" onclick="changePassword()">确认修改</button><div id="password-error" class="error-msg"></div></div></div>
-    <div id="toast" class="toast"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script>
       let currentMediaPage = 1, currentMediaType = "", autoRefreshInterval, toastTimer;
@@ -355,13 +358,6 @@
           $("usage-requests-table").innerHTML = data.recent.map(r => `<tr><td>${dateText(r.started_at)}</td><td>${esc(r.key_name || "未命名密钥")}<br><code>${esc(r.key_preview)}</code></td><td>${esc(r.endpoint)}<br>${esc(r.model)}</td><td>${esc(usageStateText[r.status] || r.status)}</td><td>${r.images} / ${r.videos}</td><td>${r.status === "running" ? "待结算" : r.credit_status === "concurrent" ? "并发，无法归属" : r.estimated_credits == null ? "未知" : esc(Number(r.estimated_credits.toFixed(2))) + "（估算）"}</td><td>${r.duration_ms == null ? "—" : (r.duration_ms / 1000).toFixed(1) + " 秒"}</td></tr>`).join("") || emptyRow(7, "此范围内还没有请求");
         } catch (e) { if (seq === usageSequence) showToast("统计读取失败，请刷新重试"); }
       }
-      async function loadLogs() { try { const level = $("log-level").value, res = await fetch(`/dashboard/logs?level=${level}&limit=200`, { credentials: "include" }); if (!res.ok) return; const logs = await res.json(); $("log-container").innerHTML = logs.map((log) => `<div class="log-entry"><span class="log-time">${esc(log.created_at)}</span><span class="log-level ${esc(log.level)}">${esc(log.level)}</span><span class="log-message">${esc(log.message)}</span></div>`).join("") || `<div class="loading">暂无日志</div>`; } catch (e) { console.error(e); } }
-      async function clearLogs() { if (!confirm("确定清理全部日志吗？")) return; await fetch("/dashboard/logs", { method: "DELETE", credentials: "include" }); loadLogs(); showToast("日志已清理"); }
-      function exportLogs() { const blob = new Blob([$("log-container").innerText], { type: "text/plain" }), url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = `jimeng-logs-${new Date().toISOString().slice(0, 10)}.txt`; a.click(); URL.revokeObjectURL(url); }
-      document.querySelectorAll(".media-filters .btn").forEach((btn) => btn.addEventListener("click", () => { document.querySelectorAll(".media-filters .btn").forEach((b) => { b.classList.remove("active", "btn-primary"); b.classList.add("btn-secondary"); }); btn.classList.add("active", "btn-primary"); btn.classList.remove("btn-secondary"); currentMediaType = btn.dataset.type; currentMediaPage = 1; loadMedia(); }));
-      async function loadMedia() { try { const res = await fetch(`/dashboard/media?page=${currentMediaPage}&limit=20${currentMediaType ? "&type=" + currentMediaType : ""}`, { credentials: "include" }); if (!res.ok) return; const data = await res.json(); $("media-grid").innerHTML = data.items.length ? data.items.map((item) => `<div class="media-item" onclick="window.open('${esc(item.url)}', '_blank')">${item.type === "image" ? `<img class="media-thumb" src="${esc(item.url)}" alt="图片" />` : `<div class="media-thumb" style="display:grid;place-items:center;font-size:32px">▶</div>`}<div class="media-info"><div class="type">${item.type === "image" ? "图片" : "视频"}</div><div class="date">${esc(item.created_at)}</div></div></div>`).join("") : `<div class="loading">暂无媒体资源</div>`; $("pagination").innerHTML = `<button class="btn btn-secondary" ${data.page <= 1 ? "disabled" : ""} onclick="changePage(${data.page - 1})">上一页</button><span>${data.page} / ${data.totalPages || 1}</span><button class="btn btn-secondary" ${data.page >= data.totalPages ? "disabled" : ""} onclick="changePage(${data.page + 1})">下一页</button>`; } catch (e) { console.error(e); } }
-      function changePage(page) { currentMediaPage = page; loadMedia(); }
-
       async function loadSettings() { try { const res = await fetch("/dashboard/settings", { credentials: "include" }); if (!res.ok) return; const data = await res.json(); renderBrowserTransport(data.browserTransport); } catch (e) { console.error(e); } }
       function renderBrowserTransport(state) { if (!state) return; const labels = { off: "关闭", auto: "自动", always: "全量" }, sources = { console: "控制台设置", env: "环境变量", default: "默认值" }; document.querySelectorAll("#browser-transport-modes .btn").forEach((btn) => { const active = btn.dataset.mode === state.mode; btn.classList.toggle("btn-primary", active); btn.classList.toggle("btn-secondary", !active); }); const parts = [`当前模式：${labels[state.mode] || state.mode}（来自${sources[state.modeSource] || state.modeSource}）`]; if (state.mode !== "off") { parts.push(state.dependencyAvailable ? "依赖 playwright-core 已安装" : "未安装 playwright-core，启用时会自动跳过浏览器传输，请执行 npm i playwright-core"); if (state.browserRunning) parts.push("浏览器运行中"); if (state.markedKeys && state.markedKeys.length) parts.push(`已记住需签名的链路 ${state.markedKeys.length} 条`); } $("browser-transport-status").textContent = parts.join("；"); }
       async function saveBrowserTransport(mode) { try { const res = await fetch("/dashboard/settings/browser-transport", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode }) }); const data = await res.json(); if (!res.ok) return showToast(data.error || "保存失败"); renderBrowserTransport(data.browserTransport); showToast("设置已保存"); } catch (e) { showToast("保存失败，请检查服务状态"); } }
@@ -370,6 +366,135 @@
       async function changePassword() { const newPassword = $("new-password").value, error = $("password-error"); try { const res = await fetch("/dashboard/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ newPassword }), credentials: "include" }); const data = await res.json(); if (res.ok) { closePasswordModal(); $("new-password").value = ""; showToast("密码修改成功"); } else error.textContent = data.error || "修改失败"; } catch (e) { error.textContent = "请求失败"; } }
       document.querySelectorAll(".modal").forEach((modal) => modal.addEventListener("click", (event) => { if (event.target === modal) modal.classList.remove("active"); }));
       checkAuth();
+    </script>
+    <script id="dashboard-records">
+      let logSequence = 0, mediaSequence = 0;
+      let displayedLogs = [];
+      const textNode = (tag, className, value) => {
+        const node = document.createElement(tag);
+        node.className = className;
+        node.textContent = value == null ? "" : String(value);
+        return node;
+      };
+      async function loadLogs() {
+        const seq = ++logSequence, container = $("log-container");
+        displayedLogs = [];
+        $("logs-export").disabled = true;
+        container.replaceChildren(textNode("div", "loading", "正在读取日志…"));
+        try {
+          const res = await fetch("/dashboard/logs?" + new URLSearchParams({ level: $("log-level").value, limit: 200 }), { credentials: "include" });
+          if (!res.ok) throw new Error();
+          const logs = await res.json();
+          if (seq !== logSequence) return;
+          const rows = logs.map((log) => {
+            const row = document.createElement("div");
+            row.className = "log-entry";
+            const levelClass = ["INFO", "WARN", "ERROR"].includes(log.level) ? " " + log.level : "";
+            row.append(textNode("span", "log-time", log.created_at), textNode("span", "log-level" + levelClass, log.level), textNode("span", "log-message", log.message));
+            return row;
+          });
+          container.replaceChildren(...(rows.length ? rows : [textNode("div", "loading", "暂无日志")]));
+          displayedLogs = logs;
+          $("logs-export").disabled = !logs.length;
+        } catch {
+          if (seq === logSequence) container.replaceChildren(textNode("div", "loading", "日志读取失败，请点击刷新重试。"));
+        }
+      }
+      async function clearLogs() {
+        if (!confirm("确定清理全部日志吗？")) return;
+        const button = $("logs-clear");
+        button.disabled = true;
+        try {
+          const res = await fetch("/dashboard/logs", { method: "DELETE", credentials: "include" });
+          if (!res.ok || (await res.json()).success !== true) throw new Error();
+          showToast("日志已清理");
+          await loadLogs();
+        } catch {
+          showToast("未能确认日志已清理，请刷新查看。");
+        } finally {
+          button.disabled = false;
+        }
+      }
+      function exportLogs() {
+        if (!displayedLogs.length) return;
+        const lines = displayedLogs.map((log) => [log.created_at, log.level, log.message].join("\t"));
+        const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob), a = document.createElement("a");
+        a.href = url;
+        a.download = `jimeng-logs-${new Date().toISOString().slice(0, 10)}.txt`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function mediaCard(item) {
+        let url;
+        try {
+          const parsed = new URL(item.url);
+          if (parsed.protocol === "https:" || parsed.protocol === "http:") url = parsed.href;
+        } catch { /* Keep unreadable records visible, but not interactive. */ }
+        const image = item.type === "image", label = image ? "图片" : "视频";
+        const card = document.createElement(url ? "a" : "div");
+        card.className = "media-item";
+        let preview;
+        if (url) {
+          card.href = url;
+          card.target = "_blank";
+          card.rel = "noopener noreferrer";
+          card.setAttribute("aria-label", `打开${label}：${item.created_at || "时间未知"}（新标签页）`);
+        }
+        if (url && image) {
+          preview = document.createElement("img");
+          preview.className = "media-thumb";
+          preview.loading = "lazy";
+          preview.referrerPolicy = "no-referrer";
+          preview.alt = "";
+          preview.src = url;
+        } else {
+          preview = textNode("div", "media-thumb media-placeholder", url ? "▶" : "链接不可用");
+        }
+        const info = document.createElement("div");
+        info.className = "media-info";
+        info.append(textNode("div", "type", label), textNode("div", "date", item.created_at));
+        card.append(preview, info);
+        return card;
+      }
+      document.querySelectorAll(".media-filters .btn").forEach((btn) => btn.addEventListener("click", () => {
+        document.querySelectorAll(".media-filters .btn").forEach((b) => {
+          const active = b === btn;
+          b.setAttribute("aria-pressed", String(active));
+          b.classList.toggle("active", active);
+          b.classList.toggle("btn-primary", active);
+          b.classList.toggle("btn-secondary", !active);
+        });
+        currentMediaType = btn.dataset.type;
+        currentMediaPage = 1;
+        loadMedia();
+      }));
+      async function loadMedia() {
+        const seq = ++mediaSequence, page = currentMediaPage, grid = $("media-grid");
+        $("media-prev").disabled = $("media-next").disabled = true;
+        $("media-page").textContent = "";
+        grid.replaceChildren(textNode("div", "loading", "正在读取媒体…"));
+        try {
+          const params = new URLSearchParams({ page, limit: 20 });
+          if (currentMediaType) params.set("type", currentMediaType);
+          const res = await fetch("/dashboard/media?" + params, { credentials: "include" });
+          if (!res.ok) throw new Error();
+          const data = await res.json();
+          if (seq !== mediaSequence) return;
+          const cards = data.items.map(mediaCard);
+          grid.replaceChildren(...(cards.length ? cards : [textNode("div", "loading", "暂无媒体资源")]));
+          $("media-page").textContent = `${page} / ${data.totalPages || 1}`;
+          $("media-prev").disabled = page <= 1;
+          $("media-next").disabled = page >= data.totalPages;
+        } catch {
+          if (seq !== mediaSequence) return;
+          grid.replaceChildren(textNode("div", "loading", "媒体读取失败，请点击刷新重试。"));
+          $("media-prev").disabled = page <= 1;
+        }
+      }
+      $("media-prev").addEventListener("click", () => { if (currentMediaPage > 1) { currentMediaPage--; loadMedia(); } });
+      $("media-next").addEventListener("click", () => { currentMediaPage++; loadMedia(); });
     </script>
     <script src="/account-pool-ui.js"></script>
   </body>
