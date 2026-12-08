@@ -19,6 +19,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          persist-credentials: false
 
       - name: Verify portable launcher scripts
         shell: powershell
@@ -44,25 +47,15 @@ jobs:
           if-no-files-found: error
 
       - name: Upload assets to release
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || inputs.tag != ''
         shell: powershell
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          gh release upload "${{ github.event.release.tag_name }}" `
+          if ($env:RELEASE_TAG.StartsWith('-')) { throw 'Invalid release tag' }
+          gh release upload "$env:RELEASE_TAG" `
             outputs\jimeng-free-api-windows-x64-portable.zip `
             outputs\jimeng-free-api-windows-x64-portable.zip.sha256.txt `
             --clobber `
-            --repo "${{ github.repository }}"
-
-      - name: Upload assets to selected release
-        if: github.event_name == 'workflow_dispatch' && inputs.tag != ''
-        shell: powershell
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release upload "${{ inputs.tag }}" `
-            outputs\jimeng-free-api-windows-x64-portable.zip `
-            outputs\jimeng-free-api-windows-x64-portable.zip.sha256.txt `
-            --clobber `
-            --repo "${{ github.repository }}"
+            --repo "$env:GITHUB_REPOSITORY"

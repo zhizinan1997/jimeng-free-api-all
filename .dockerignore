@@ -38,6 +38,10 @@ __tests__
 *.zip
 .DS_Store
 Thumbs.db
-.env.local
-.env.development
+**/.env
+**/.env.*
+!**/.env.example
+**/.npmrc
+**/*.pem
+**/*.key
 .test-build
